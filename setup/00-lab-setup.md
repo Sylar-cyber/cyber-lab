@@ -19,7 +19,7 @@ with a firewall (OPNsense) in the middle. Every packet between zones crosses it,
  file server  (Juice Shop)  (Phase 5)
 ```
 
-The lab zones are private to the hypervisor: nothing in them can reach your home Wi-Fi devices or Drusus systems.
+The lab zones are private to the hypervisor: nothing in them can reach your home Wi-Fi devices or any work systems.
 
 ## What this PC has (checked 2026-12-14)
 - 64 GB RAM, Intel i5-10400 (6 cores), 172 GB free on C:. Enough for 6+ VMs at once.

@@ -12,6 +12,6 @@ Choices made (2026-12-14):
 How to work here:
 - Follow `ROADMAP.md`; every lab uses the loop Learn why -> See -> Build -> Break -> Detect -> Explain, and ends with a write-up from `writeups/TEMPLATE.md`.
 - Teach, don't just do: explain the reason behind each step; quiz the owner before marking a lab done in `PROGRESS.md`.
-- Attacks only against lab VMs on the isolated lab networks. Never against Drusus systems, the home network or anything not owned.
+- Attacks only against lab VMs on the isolated lab networks. Never against the owner's business systems, the home network or anything not owned.
 - Never commit secrets, passwords, real public IPs of owner systems, VM images/ISOs or live malware samples.
 - Status: Phase 0 guide and packet-journey visual written; owner is starting Phase 0. Next to write: Phase 1 lab guides.

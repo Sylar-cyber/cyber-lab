@@ -19,6 +19,6 @@ Everything runs free on this PC. You play the security team of a fictional compa
 | `tools/` | Scripts we build (packet crafting, SOC simulator, log parsers) |
 
 ## Lab rules
-- Lab networks stay isolated from your home network and from Drusus systems. Attacks only ever target lab machines you own.
+- Lab networks stay isolated from your home network and from any work or business systems. Attacks only ever target lab machines you own.
 - Snapshot before every lab. Broken is fine; that's the point.
 - Every lab ends with a write-up and a teach-back: if you can't explain why it works, it isn't done.
