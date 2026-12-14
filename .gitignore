@@ -1,0 +1,25 @@
+# VM images and disks (huge, never in git)
+*.iso
+*.ova
+*.ovf
+*.vmdk
+*.vdi
+*.vhd
+*.vhdx
+*.vmx
+*.vmsn
+*.vmem
+*.nvram
+
+# Captures can hold real traffic: commit only cleaned, lab-only ones on purpose
+*.pcap
+*.pcapng
+
+# Malware samples and secrets
+malware/
+samples/
+*.zip
+.env
+*.key
+*.pem
+secrets*
