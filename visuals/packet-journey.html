@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packet Journey - Cyber-Lab</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3; --muted: #8b949e;
+    --eth: #d29922; --ip: #3fb950; --tcp: #58a6ff; --app: #bc8cff; --arp: #f778ba; --alert: #ff7b72;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 18px 28px 8px; }
+  h1 { font-size: 20px; margin: 0; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 16px; padding: 12px 28px 28px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+  svg text { fill: var(--text); font-size: 12px; }
+  .node rect { fill: #1f2630; stroke: var(--line); stroke-width: 1.5; transition: stroke .3s, fill .3s; }
+  .node.active rect { stroke: var(--tcp); fill: #1a2a3d; }
+  .node .sub { fill: var(--muted); font-size: 10.5px; }
+  .wire { stroke: var(--line); stroke-width: 2; }
+  #pkt { transition: transform 1s ease-in-out; }
+  #pkt.notrans { transition: none; }
+  .layers { display: flex; flex-direction: column; gap: 6px; }
+  .layer { border-radius: 8px; padding: 8px 10px; border-left: 5px solid; background: #1c222b; animation: pop .35s ease; }
+  .layer b { display: block; font-size: 13px; }
+  .layer span { color: var(--muted); font-size: 12.5px; font-family: ui-monospace, Consolas, monospace; }
+  .layer.changed { box-shadow: 0 0 0 1px var(--alert) inset; }
+  .layer.changed span em { color: var(--alert); font-style: normal; }
+  @keyframes pop { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+  #stepTitle { font-size: 18px; margin: 0 0 6px; }
+  #stepText { margin: 0 0 12px; }
+  .sec { border: 1px solid #5a2a2a; background: #2a1517; border-radius: 8px; padding: 10px 12px; }
+  .sec b { color: var(--alert); }
+  .controls { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  button { background: #21262d; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--tcp); }
+  button:disabled { opacity: .4; cursor: default; }
+  #counter { color: var(--muted); margin-left: auto; }
+  .ladder line.arrow { stroke-width: 2; marker-end: url(#arrowhead); }
+  .ladder text.lbl { font-size: 11.5px; font-family: ui-monospace, Consolas, monospace; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  @media (max-width: 1000px) { main, .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>How a packet really travels: opening a website, layer by layer</h1>
+  <p>Step through it with the buttons or the arrow keys. Every step ends with the security angle: why attackers and defenders care.</p>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <h2>The network</h2>
+      <svg id="net" viewBox="0 0 900 230" width="100%">
+        <line class="wire" x1="110" y1="90" x2="230" y2="90"/>
+        <line class="wire" x1="290" y1="90" x2="400" y2="90"/>
+        <line class="wire" x1="480" y1="90" x2="580" y2="90"/>
+        <line class="wire" x1="680" y1="90" x2="780" y2="90"/>
+        <line class="wire" x1="260" y1="115" x2="260" y2="165"/>
+        <g class="node" id="n-laptop"><rect x="20" y="60" width="100" height="60" rx="8"/><text x="70" y="85" text-anchor="middle">Your laptop</text><text class="sub" x="70" y="102" text-anchor="middle">10.10.10.25</text></g>
+        <g class="node" id="n-switch"><rect x="220" y="65" width="80" height="50" rx="8"/><text x="260" y="88" text-anchor="middle">Switch</text><text class="sub" x="260" y="104" text-anchor="middle">reads MACs</text></g>
+        <g class="node" id="n-other"><rect x="200" y="165" width="120" height="50" rx="8"/><text x="260" y="186" text-anchor="middle">Other PCs on LAN</text><text class="sub" x="260" y="203" text-anchor="middle">10.10.10.x</text></g>
+        <g class="node" id="n-router"><rect x="390" y="55" width="100" height="70" rx="8"/><text x="440" y="80" text-anchor="middle">Router + firewall</text><text class="sub" x="440" y="97" text-anchor="middle">LAN 10.10.10.1</text><text class="sub" x="440" y="111" text-anchor="middle">WAN 203.0.113.7</text></g>
+        <g class="node" id="n-internet"><rect x="570" y="60" width="120" height="60" rx="30"/><text x="630" y="85" text-anchor="middle">Internet</text><text class="sub" x="630" y="102" text-anchor="middle">many routers</text></g>
+        <g class="node" id="n-server"><rect x="770" y="60" width="110" height="60" rx="8"/><text x="825" y="85" text-anchor="middle">Web server</text><text class="sub" x="825" y="102" text-anchor="middle">198.51.100.20</text></g>
+        <g id="pkt" transform="translate(70,40)">
+          <rect x="-26" y="-12" width="52" height="24" rx="5" fill="#58a6ff"/>
+          <text id="pktLabel" x="0" y="4" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#0d1117">SYN</text>
+        </g>
+      </svg>
+      <div class="legend">
+        <span><i style="background:var(--eth)"></i>Layer 2 Ethernet (MAC, one hop)</span>
+        <span><i style="background:var(--ip)"></i>Layer 3 IP (end to end)</span>
+        <span><i style="background:var(--tcp)"></i>Layer 4 TCP (ports, order)</span>
+        <span><i style="background:var(--app)"></i>Layer 7 data</span>
+        <span><i style="background:var(--arp)"></i>ARP</span>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h2>What's inside the packet (outside to inside)</h2>
+        <div class="layers" id="layers"></div>
+      </div>
+      <div class="card">
+        <h2>The TCP conversation so far</h2>
+        <svg class="ladder" id="ladder" viewBox="0 0 320 300" width="100%">
+          <defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8b949e"/></marker></defs>
+          <text x="40" y="16" text-anchor="middle">Laptop</text>
+          <text x="280" y="16" text-anchor="middle">Server</text>
+          <line x1="40" y1="24" x2="40" y2="295" stroke="#30363d" stroke-width="2"/>
+          <line x1="280" y1="24" x2="280" y2="295" stroke="#30363d" stroke-width="2"/>
+          <g id="ladderArrows"></g>
+        </svg>
+      </div>
+    </div>
+  </section>
+  <aside class="card">
+    <h2 id="phase">Step</h2>
+    <h3 id="stepTitle"></h3>
+    <p id="stepText"></p>
+    <div class="sec"><b>Security angle: </b><span id="stepSec"></span></div>
+    <div class="controls">
+      <button id="prev">&larr; Back</button>
+      <button id="next">Next &rarr;</button>
+      <button id="play">Play</button>
+      <span id="counter"></span>
+    </div>
+  </aside>
+</main>
+
+<script>
+const POS = { laptop: [70, 40], switch: [260, 40], other: [260, 150], router: [440, 32], internet: [630, 40], server: [825, 40] };
+const LMAC = "aa:aa:aa:00:00:25", RMAC = "bb:bb:bb:00:00:01";
+
+const ETH = (src, dst, type) => ({ k: "Ethernet", c: "--eth", f: `src MAC ${src}\ndst MAC ${dst}\ntype ${type}` });
+const IP = (src, dst, ttl) => ({ k: "IP", c: "--ip", f: `src ${src}  dst ${dst}\nTTL ${ttl}  protocol TCP` });
+const TCP = (sp, dp, flags, seq, ack) => ({ k: "TCP", c: "--tcp", f: `src port ${sp}  dst port ${dp}\nflags ${flags}  seq ${seq}${ack !== undefined ? "  ack " + ack : ""}` });
+
+const STEPS = [
+  { phase: "Before anything moves", title: "You type the address and press Enter",
+    text: "Your browser already asked DNS for the server's IP and got 198.51.100.20 (the DNS lab covers how). Now the browser wants to talk to port 443 (HTTPS). Before any page data can move, TCP must open a connection.",
+    sec: "DNS is the first thing attackers poison or spy on. If DNS lies, every step after this goes to the wrong machine, no matter how secure it is.",
+    at: "laptop", label: "?", layers: [{ k: "Browser's goal", c: "--app", f: "connect to 198.51.100.20 port 443" }] },
+  { phase: "Layer 3 decision", title: "Is the server on my own network?",
+    text: "The laptop compares addresses with its subnet mask (/24 = the first three numbers must match). 10.10.10.25 vs 198.51.100.20: different network. So the packet can't go straight there; it must go to the default gateway, the router at 10.10.10.1.",
+    sec: "Whoever answers as 'the gateway' sees all your traffic to the outside. That is exactly what the next attack abuses.",
+    at: "laptop", label: "?", active: ["laptop"], layers: [{ k: "Routing decision", c: "--ip", f: "198.51.100.20 not in 10.10.10.0/24\n-> send to gateway 10.10.10.1" }] },
+  { phase: "Layer 2: ARP", title: "ARP: \"Who has 10.10.10.1? Tell 10.10.10.25\"",
+    text: "Ethernet only delivers to MAC addresses, not IPs. The laptop knows the gateway's IP but not its MAC, so it shouts an ARP request to the broadcast MAC ff:ff:ff:ff:ff:ff. The switch copies a broadcast out of every port, so every device on the LAN hears it.",
+    sec: "ARP has no authentication. Any machine on the LAN can answer 'I'm 10.10.10.1'. That's ARP spoofing: the attacker becomes your gateway and sits in the middle (Phase 2 lab).",
+    from: "laptop", at: "other", label: "ARP", color: "--arp", active: ["switch", "other"],
+    layers: [ETH(LMAC, "ff:ff:ff:ff:ff:ff (everyone)", "ARP"), { k: "ARP request", c: "--arp", f: "who has 10.10.10.1? tell 10.10.10.25" }] },
+  { phase: "Layer 2: ARP", title: "The router answers with its MAC",
+    text: "Only the router owns 10.10.10.1, so it replies directly to the laptop: 10.10.10.1 is at bb:bb:bb:00:00:01. The laptop saves this in its ARP cache (run `arp -a` to see yours).",
+    sec: "Defenders catch spoofing by watching for one IP suddenly claiming a new MAC, or one MAC claiming many IPs. Wazuh/Zeek can alert on that.",
+    from: "router", at: "laptop", label: "ARP", color: "--arp", active: ["router", "switch"],
+    layers: [ETH(RMAC, LMAC, "ARP"), { k: "ARP reply", c: "--arp", f: "10.10.10.1 is at " + RMAC }] },
+  { phase: "Building the packet", title: "TCP SYN: the laptop asks to open a connection",
+    text: "Now it builds the real packet, inside out: TCP header (random source port 51514, destination 443, SYN flag, a random starting sequence number), wrapped in an IP header (who and where, end to end), wrapped in an Ethernet frame (just the next hop: the router's MAC). That wrapping is called encapsulation.",
+    sec: "The destination MAC is the router's, but the destination IP is the server's. Mixing those two up is the #1 networking misunderstanding. Port scanners (nmap -sS) send exactly this SYN to thousands of ports.",
+    at: "laptop", label: "SYN", active: ["laptop"], ladder: 1,
+    layers: [ETH(LMAC, RMAC, "IPv4"), IP("10.10.10.25", "198.51.100.20", 64), TCP(51514, 443, "SYN", 1000)] },
+  { phase: "Layer 2: the switch", title: "The switch forwards by MAC only",
+    text: "The switch never looks at IPs. It reads the destination MAC, checks its MAC address table (which port that MAC lives on) and sends the frame out of that one port only. The other PCs never see it.",
+    sec: "Flood a switch with thousands of fake MACs and its table fills up; some switches then broadcast everything like a hub (MAC flooding). Port security on real switches stops it.",
+    from: "laptop", at: "switch", label: "SYN", active: ["switch"],
+    layers: [ETH(LMAC, RMAC, "IPv4"), IP("10.10.10.25", "198.51.100.20", 64), TCP(51514, 443, "SYN", 1000)] },
+  { phase: "Layer 3: the router", title: "The router strips the frame, reads the IP, checks the firewall",
+    text: "The router removes the Ethernet frame (it was only for this hop), reads the destination IP, looks up its routing table, lowers TTL by 1 (64 to 63) and checks the firewall rules. Allowed: it continues. The firewall can log every decision.",
+    sec: "This is where a SOC gets its eyes: firewall logs show who talked to whom, on which port, and whether it was blocked. TTL is why traceroute works, and why a packet can't loop forever.",
+    from: "switch", at: "router", label: "SYN", active: ["router"],
+    layers: [IP("10.10.10.25", "198.51.100.20", "63 (-1)"), TCP(51514, 443, "SYN", 1000)], changed: [0] },
+  { phase: "Layer 3: NAT", title: "NAT swaps your private address for the public one",
+    text: "10.10.10.x addresses aren't allowed on the internet. The router rewrites the source to its public WAN IP 203.0.113.7 (and often the port), and remembers the mapping so replies find their way back. Then it wraps the packet in a NEW Ethernet frame for the next hop.",
+    sec: "NAT is why someone on the internet can't start a connection to your laptop: there's no mapping until you go out first. Malware beats this by calling out (reverse shells, C2 beacons), which is why outbound traffic gets watched too.",
+    at: "router", label: "SYN", active: ["router"],
+    layers: [ETH("bb:bb:bb:00:00:02 (router WAN)", "next-hop router MAC", "IPv4"), IP("203.0.113.7", "198.51.100.20", 63), TCP("40001", 443, "SYN", 1000)], changed: [0, 1, 2] },
+  { phase: "Across the internet", title: "Hop by hop: MACs change, IPs stay",
+    text: "It crosses maybe 10-20 routers. At every hop the Ethernet frame is thrown away and rebuilt with new MACs, and TTL drops by one. The source and destination IPs stay the same the whole way.",
+    sec: "Anyone on the path (ISP, Wi-Fi owner, a compromised router) can read unencrypted packets. That's the whole reason TLS exists.",
+    from: "router", at: "internet", label: "SYN", active: ["internet"],
+    layers: [ETH("changes every hop", "changes every hop", "IPv4"), IP("203.0.113.7", "198.51.100.20", "52 (after ~11 hops)"), TCP("40001", 443, "SYN", 1000)], changed: [0] },
+  { phase: "TCP handshake", title: "The server answers SYN-ACK",
+    text: "Port 443 is open and listening, so the server replies with SYN and ACK set. It picks its own random sequence number (5000) and acknowledges ours with 1001, meaning 'I got 1000, I'm expecting 1001 next'. Sequence numbers are how TCP keeps data in order and notices loss.",
+    sec: "A closed port replies RST instead; a firewalled port replies nothing. Those three answers (SYN-ACK / RST / silence) are exactly how nmap labels ports open / closed / filtered.",
+    from: "internet", at: "server", label: "SYN-ACK", color: "--ip", active: ["server"], ladder: 2,
+    layers: [IP("198.51.100.20", "203.0.113.7", 64), TCP(443, "40001", "SYN, ACK", 5000, 1001)] },
+  { phase: "TCP handshake", title: "Back through NAT to your laptop",
+    text: "The reply travels back. The router finds its NAT mapping (port 40001 belongs to 10.10.10.25:51514), rewrites the destination, builds a frame for your laptop's MAC and the switch delivers it.",
+    sec: "A stateful firewall only lets this reply in because it matches a connection your laptop started. Unsolicited packets with no matching state get dropped.",
+    from: "server", at: "laptop", label: "SYN-ACK", color: "--ip", active: ["router", "laptop"],
+    layers: [ETH(RMAC, LMAC, "IPv4"), IP("198.51.100.20", "10.10.10.25", 52), TCP(443, 51514, "SYN, ACK", 5000, 1001)], changed: [1, 2] },
+  { phase: "TCP handshake", title: "ACK: connection established",
+    text: "The laptop sends ACK (seq 1001, ack 5001). Both sides now agree on starting numbers. That's the three-way handshake: SYN, SYN-ACK, ACK.",
+    sec: "A SYN flood sends thousands of SYNs and never sends this ACK, so the server holds half-open connections until it runs out. SYN cookies are the defense.",
+    from: "laptop", at: "server", label: "ACK", active: ["server"], ladder: 3,
+    layers: [IP("203.0.113.7", "198.51.100.20", 63), TCP("40001", 443, "ACK", 1001, 5001)] },
+  { phase: "Data", title: "TLS handshake, then encrypted HTTP",
+    text: "Inside the open TCP connection, TLS sets up encryption (certificates, key exchange). Only then does the browser send 'GET /'. From here the data layer is unreadable to anyone in the middle.",
+    sec: "Even encrypted, a SOC still sees IPs, ports, timing, sizes and the server name (SNI) in the TLS hello. Malware detection on encrypted traffic is built on exactly those clues.",
+    from: "laptop", at: "server", label: "DATA", color: "--app", active: ["server"], ladder: 4,
+    layers: [IP("203.0.113.7", "198.51.100.20", 63), TCP("40001", 443, "PSH, ACK", 1001, 5001), { k: "TLS (encrypted)", c: "--app", f: "GET / HTTP/1.1  (unreadable on the wire)" }] },
+  { phase: "Teardown", title: "FIN: closing politely",
+    text: "When done, each side sends FIN and the other ACKs it. An abrupt close uses RST instead.",
+    sec: "Lots of RSTs or half-finished connections from one host is a classic scan or attack pattern in firewall logs.",
+    from: "laptop", at: "server", label: "FIN", color: "--alert", active: ["server"], ladder: 5,
+    layers: [IP("203.0.113.7", "198.51.100.20", 63), TCP("40001", 443, "FIN, ACK", "...", "...")] },
+  { phase: "Now prove it", title: "See it for real in Wireshark",
+    text: "Open Wireshark, start capturing, open any https site, stop. Filter: tcp.flags.syn == 1 to find handshakes, then right-click > Follow > TCP Stream. Find your SYN, SYN-ACK and ACK and check the seq/ack math yourself (Wireshark shows 'relative' numbers starting at 0; turn that off to see the real random ones). Then filter arp and find your gateway's reply.",
+    sec: "Write it up with writeups/TEMPLATE.md. If you can explain every field you saw, you understand this better than most people who 'can hack'.",
+    at: "laptop", label: "OK", color: "--ip", layers: [] },
+];
+
+const LADDER = {
+  1: { y: 50, dir: 1, t: "SYN  seq=1000", c: "#58a6ff" },
+  2: { y: 95, dir: -1, t: "SYN-ACK  seq=5000 ack=1001", c: "#3fb950" },
+  3: { y: 140, dir: 1, t: "ACK  seq=1001 ack=5001", c: "#58a6ff" },
+  4: { y: 190, dir: 1, t: "TLS + GET / (encrypted)", c: "#bc8cff" },
+  5: { y: 240, dir: 1, t: "FIN, ACK", c: "#ff7b72" },
+};
+
+let i = 0, timer = null;
+const $ = id => document.getElementById(id);
+
+function movePacket(s, animate) {
+  const pkt = $("pkt");
+  const color = getComputedStyle(document.documentElement).getPropertyValue(s.color || "--tcp").trim();
+  pkt.querySelector("rect").setAttribute("fill", color);
+  $("pktLabel").textContent = s.label;
+  const to = POS[s.at];
+  if (animate && s.from) {
+    const from = POS[s.from];
+    pkt.classList.add("notrans");
+    pkt.setAttribute("transform", `translate(${from[0]},${from[1]})`);
+    pkt.getBoundingClientRect();
+    pkt.classList.remove("notrans");
+  }
+  requestAnimationFrame(() => pkt.setAttribute("transform", `translate(${to[0]},${to[1]})`));
+}
+
+function drawLadder(upTo) {
+  const g = $("ladderArrows");
+  g.innerHTML = "";
+  for (let k = 0; k <= upTo; k++) {
+    const n = STEPS[k].ladder;
+    if (!n) continue;
+    const a = LADDER[n];
+    const x1 = a.dir > 0 ? 42 : 278, x2 = a.dir > 0 ? 274 : 46;
+    g.insertAdjacentHTML("beforeend",
+      `<line class="arrow" x1="${x1}" y1="${a.y}" x2="${x2}" y2="${a.y + 18}" stroke="${a.c}"/>` +
+      `<text class="lbl" x="160" y="${a.y + 4}" text-anchor="middle" style="fill:${a.c}">${a.t}</text>`);
+  }
+}
+
+function render(animate) {
+  const s = STEPS[i];
+  $("phase").textContent = s.phase;
+  $("stepTitle").textContent = s.title;
+  $("stepText").textContent = s.text;
+  $("stepSec").textContent = s.sec;
+  $("counter").textContent = `${i + 1} / ${STEPS.length}`;
+  $("prev").disabled = i === 0;
+  $("next").disabled = i === STEPS.length - 1;
+  document.querySelectorAll(".node").forEach(n => n.classList.toggle("active", (s.active || []).includes(n.id.slice(2))));
+  const L = $("layers");
+  L.innerHTML = s.layers.length ? "" : `<span style="color:var(--muted)">Your turn: capture it in Wireshark.</span>`;
+  s.layers.forEach((l, idx) => {
+    const div = document.createElement("div");
+    div.className = "layer" + ((s.changed || []).includes(idx) ? " changed" : "");
+    div.style.borderLeftColor = `var(${l.c})`;
+    div.innerHTML = `<b>${l.k}${(s.changed || []).includes(idx) ? " <em style='color:var(--alert);font-style:normal'>(changed here)</em>" : ""}</b><span>${l.f.replace(/\n/g, "<br>")}</span>`;
+    L.appendChild(div);
+  });
+  movePacket(s, animate);
+  drawLadder(i);
+}
+
+function go(d) {
+  const n = i + d;
+  if (n < 0 || n >= STEPS.length) return false;
+  i = n; render(d > 0); return true;
+}
+$("next").onclick = () => go(1);
+$("prev").onclick = () => go(-1);
+$("play").onclick = () => {
+  if (timer) { clearInterval(timer); timer = null; $("play").textContent = "Play"; return; }
+  $("play").textContent = "Pause";
+  timer = setInterval(() => { if (!go(1)) { clearInterval(timer); timer = null; $("play").textContent = "Play"; } }, 6000);
+};
+document.addEventListener("keydown", e => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
+render(false);
+</script>
+</body>
+</html>
